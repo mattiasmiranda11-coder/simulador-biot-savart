@@ -26,6 +26,7 @@ file(GLOB_RECURSE GUI_SOURCES CONFIGURE_DEPENDS
     "src/gui/*.cpp"
 )
 
+# Target base de consola / nucleo (sin Qt)
 add_executable(${PROJECT_NAME}
     "${CMAKE_SOURCE_DIR}/src/main.cpp"
     ${CORE_SOURCES}
@@ -34,6 +35,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     "${CMAKE_SOURCE_DIR}/include"
 )
 
+# Target grafico con Qt Widgets y AUTOMOC cuando Qt este disponible
 if(Qt6_FOUND OR Qt5_FOUND)
     add_executable(${PROJECT_NAME}_gui
         "${CMAKE_SOURCE_DIR}/src/main.cpp"
@@ -41,6 +43,7 @@ if(Qt6_FOUND OR Qt5_FOUND)
         ${GUI_SOURCES}
     )
     set_target_properties(${PROJECT_NAME}_gui PROPERTIES AUTOMOC ON)
+    target_compile_definitions(${PROJECT_NAME}_gui PRIVATE MAGNESIM_HAS_QT)
     target_include_directories(${PROJECT_NAME}_gui PRIVATE
         "${CMAKE_SOURCE_DIR}/include"
         "${CMAKE_SOURCE_DIR}/src/gui"
