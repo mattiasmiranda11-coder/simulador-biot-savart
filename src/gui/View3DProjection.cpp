@@ -28,7 +28,7 @@ View3DProjection::View3DProjection() {
 
 void View3DProjection::restablecerIsometrica() {
     yawDeg_ = 45.0;
-    pitchDeg_ = 35.26438968; // arctan(1 / sqrt(2)) en grados
+    pitchDeg_ = 35.26438968;
     zoom_ = 1.0;
 }
 
@@ -76,12 +76,10 @@ Vector3D View3DProjection::rotarPunto(const Vector3D& punto) const {
     const double cp = std::cos(pitch);
     const double sp = std::sin(pitch);
 
-    // 1. Rotación alrededor del eje Z (yaw) en el plano XY
     const double x1 = punto.x * cy - punto.y * sy;
     const double y1 = punto.x * sy + punto.y * cy;
     const double z1 = punto.z;
 
-    // 2. Rotación de inclinación (pitch) sobre el eje horizontal de vista
     const double xRot = x1;
     const double yRot = y1 * cp - z1 * sp;
     const double zRot = y1 * sp + z1 * cp;
@@ -93,8 +91,6 @@ PuntoProyectado3D View3DProjection::proyectarPunto(const Vector3D& punto) const 
     const Vector3D rot = rotarPunto(punto);
     const double escala = escalaEfectiva();
 
-    // En pantalla Qt, +X va a la derecha y +Y va hacia abajo,
-    // mientras que la coordenada vertical rotada (zRot) crece hacia arriba.
     const double px = centroPx_.x() + rot.x * escala;
     const double py = centroPx_.y() - rot.z * escala;
 
