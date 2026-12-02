@@ -56,6 +56,10 @@ if(QT_FOUND)
         src/gui/ControlPanel.cpp
         src/gui/PointInspectorWidget.cpp
         src/gui/VentanaPrincipal.cpp
+        src/gui/ArrowRenderer.cpp
+        src/gui/CanvasWidget.cpp
+        src/gui/View3DProjection.cpp
+        src/gui/View3DWidget.cpp
     )
 
     set(GUI_HEADERS
@@ -63,12 +67,20 @@ if(QT_FOUND)
         include/gui/ControlPanel.hpp
         include/gui/PointInspectorWidget.hpp
         include/gui/VentanaPrincipal.hpp
+        src/gui/ArrowRenderer.hpp
+        src/gui/CanvasWidget.hpp
+        src/gui/View3DProjection.hpp
+        src/gui/View3DWidget.hpp
     )
 
     add_executable(${PROJECT_NAME} src/main.cpp ${GUI_SOURCES} ${GUI_HEADERS})
     set_target_properties(${PROJECT_NAME} PROPERTIES
         AUTOMOC ON
         OUTPUT_NAME biotsavart_app
+    )
+    target_include_directories(${PROJECT_NAME} PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/gui
     )
     target_link_libraries(${PROJECT_NAME} PRIVATE nucleo Qt${QT_VERSION_MAJOR}::Widgets)
     target_compile_options(${PROJECT_NAME} PRIVATE ${FLAGS_GUI})

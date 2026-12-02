@@ -2,14 +2,14 @@
 #define VENTANA_PRINCIPAL_HPP
 
 #include <QMainWindow>
-#include <vector>
 
 #include "logica/CalculadorCampo.hpp"
 #include "logica/ParametrosSimulacion.hpp"
 
 class ControlPanel;
 class PointInspectorWidget;
-class CanvasProvisional;
+class CanvasWidget;
+class View3DWidget;
 
 class VentanaPrincipal : public QMainWindow {
     Q_OBJECT
@@ -26,11 +26,10 @@ private:
     void conectarSenales();
 
     CalculadorCampo calculador_;
-    ParametrosSimulacion parametrosActuales_;
-    std::vector<PuntoCampo> mallaActual_;
     ControlPanel *panelControl_;
     PointInspectorWidget *inspector_;
-    CanvasProvisional *canvas_;
+    CanvasWidget *canvas2D_;
+    View3DWidget *vista3D_;
 };
 
 #endif // VENTANA_PRINCIPAL_HPP

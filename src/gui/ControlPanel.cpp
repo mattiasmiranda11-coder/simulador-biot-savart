@@ -194,6 +194,5 @@ void ControlPanel::botonCalcularPresionado() {
         return;
     }
 
-    mostrarAvisoRecalcular(false);
     emit calcularSolicitado(p);
 }
