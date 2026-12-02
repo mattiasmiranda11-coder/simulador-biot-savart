@@ -1,6 +1,6 @@
 #pragma once
 #include <optional>
-#include "../geometria/Conductor.hpp"
+#include "geometria/Conductor.hpp"
 
 class BiotSavartSolver {
 public:
