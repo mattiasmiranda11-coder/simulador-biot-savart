@@ -6,8 +6,8 @@ contra la formula exacta, usando cada vez mas segmentos*/
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
-#include "biot_savart.hpp"   /*Freddy*/
-#include "EspiraCircular.hpp"  /*Matty*/
+#include "geometria/biot_savart.hpp"
+#include "geometria/EspiraCircular.hpp"
 
 using namespace std;
 

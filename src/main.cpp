@@ -1,11 +1,12 @@
-#include <iostream>
+#include <QApplication>
 
-int main() {
-    std::cout << "[INFO] Inicializando Motor de Simulacion Biot-Savart...\n";
-    std::cout << "[INFO] Modulo I1 (Solver): Standby\n";
-    std::cout << "[INFO] Modulo I2 (Geometria): Standby\n";
-    std::cout << "[INFO] Modulo I3 (Renderizado): Standby\n";
-    std::cout << "[INFO] Modulo I4 (Interfaz): Standby\n";
+#include "gui/VentanaPrincipal.hpp"
 
-    return 0;
+int main(int argc, char *argv[]) {
+    QApplication a(argc, argv);
+    VentanaPrincipal w;
+    w.setWindowTitle("MagneSim - Simulador de Biot-Savart");
+    w.resize(900, 600);
+    w.show();
+    return a.exec();  // espera eventos (clicks, teclas)
 }
