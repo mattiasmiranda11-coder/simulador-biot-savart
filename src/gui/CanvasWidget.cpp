@@ -3,7 +3,6 @@
 #include <QBrush>
 #include <QColor>
 #include <QFont>
-#include <QPainter>
 #include <QPen>
 #include <QResizeEvent>
 #include <algorithm>
@@ -27,7 +26,6 @@ void CanvasWidget::setLimitesFisicos(double minU, double maxU, double minV, doub
     if (minU > maxU) std::swap(minU, maxU);
     if (minV > maxV) std::swap(minV, maxV);
 
-    // Evitar rango degenerado de ancho/alto cero
     if (std::abs(maxU - minU) < 1e-9) {
         minU -= 0.5;
         maxU += 0.5;
@@ -57,6 +55,11 @@ void CanvasWidget::setMuestrasCampo(const std::vector<MuestraCampo2D>& muestras)
     update();
 }
 
+void CanvasWidget::setMostrarCampoInterno(bool mostrar) {
+    mostrarCampoInterno_ = mostrar;
+    update();
+}
+
 void CanvasWidget::limpiarEscena() {
     segmentos_.clear();
     muestras_.clear();
@@ -75,7 +78,6 @@ void CanvasWidget::recalcularTransformacion() {
     const double anchoFisico = std::max(1e-9, maxU_ - minU_);
     const double altoFisico  = std::max(1e-9, maxV_ - minV_);
 
-    // Escala uniforme para mantener proporción geométrica y ángulos reales
     const double escalaX = rect.width() / anchoFisico;
     const double escalaY = rect.height() / altoFisico;
     escala_ = std::max(1e-6, std::min(escalaX, escalaY));
@@ -83,12 +85,8 @@ void CanvasWidget::recalcularTransformacion() {
     const double centroFisicoU = 0.5 * (minU_ + maxU_);
     const double centroFisicoV = 0.5 * (minV_ + maxV_);
 
-    // En Qt, Y crece hacia abajo; en coordenadas físicas V crece hacia arriba
-    const double centroPxX = rect.center().x();
-    const double centroPxY = rect.center().y();
-
-    origenPx_.setX(centroPxX - centroFisicoU * escala_);
-    origenPx_.setY(centroPxY + centroFisicoV * escala_);
+    origenPx_.setX(rect.center().x() - centroFisicoU * escala_);
+    origenPx_.setY(rect.center().y() + centroFisicoV * escala_);
 }
 
 QPointF CanvasWidget::mundoAPantalla(double u, double v) const {
@@ -104,7 +102,6 @@ std::pair<double, double> CanvasWidget::pantallaAMundo(const QPointF& px) const 
 }
 
 std::pair<double, double> CanvasWidget::proyectarAlPlano(const Vector3D& p) const {
-    // Si Vector3D usa getters como p.getX(), cambiar aquí (.x / .y / .z)
     switch (plano_) {
         case PlanoObservacion::XY: return {p.x, p.y};
         case PlanoObservacion::XZ: return {p.x, p.z};
@@ -128,19 +125,18 @@ void CanvasWidget::paintEvent(QPaintEvent* event) {
 
     dibujarFondoYEjes(painter);
     dibujarConductor2D(painter);
-
-    // T3.1.2 (ArrowRenderer) y T3.1.3 (View3DProjection) se integrarán aquí
+    if (mostrarCampoInterno_) {
+        dibujarCampo2D(painter);
+    }
 }
 
 void CanvasWidget::dibujarFondoYEjes(QPainter& painter) const {
     const QRectF area = areaDibujo();
 
-    // Marco del área de simulación
     painter.setPen(QPen(QColor(70, 80, 95), 1));
     painter.setBrush(QColor(30, 35, 45));
     painter.drawRect(area);
 
-    // Ejes coordenados físicos u = 0 y v = 0 si caen dentro del rango visible
     const QPointF pOrigen = mundoAPantalla(0.0, 0.0);
     painter.setPen(QPen(QColor(110, 125, 145), 1, Qt::DashLine));
 
@@ -153,15 +149,17 @@ void CanvasWidget::dibujarFondoYEjes(QPainter& painter) const {
                          QPointF(area.right(), pOrigen.y()));
     }
 
-    // Etiquetas de ejes según el plano
     QString etiqU = "X (m)";
     QString etiqV = "Y (m)";
+    QString nombrePlano = "XY (z = 0)";
     if (plano_ == PlanoObservacion::XZ) {
         etiqU = "X (m)";
         etiqV = "Z (m)";
+        nombrePlano = "XZ (y = 0)";
     } else if (plano_ == PlanoObservacion::YZ) {
         etiqU = "Y (m)";
         etiqV = "Z (m)";
+        nombrePlano = "YZ (x = 0)";
     }
 
     painter.setPen(QColor(210, 220, 235));
@@ -171,12 +169,17 @@ void CanvasWidget::dibujarFondoYEjes(QPainter& painter) const {
 
     painter.drawText(QPointF(area.right() - 55, area.bottom() + 18), etiqU);
     painter.drawText(QPointF(8, area.top() + 10), etiqV);
+
+    const double limiteMax = std::max(std::abs(maxU_), std::abs(maxV_));
+    const QString encabezado = QString::fromUtf8("Plano ") + nombrePlano +
+                               QString::fromUtf8("   límite ±") +
+                               QString::number(limiteMax, 'g', 3) + QString::fromUtf8(" m");
+    painter.drawText(QPointF(area.left(), 24.0), encabezado);
 }
 
 void CanvasWidget::dibujarConductor2D(QPainter& painter) const {
     if (segmentos_.empty()) return;
 
-    // Color según el signo de la corriente (RF2)
     QColor colorConductor = QColor(245, 166, 35);
     if (corriente_ < 0.0) {
         colorConductor = QColor(80, 180, 255);
@@ -190,10 +193,63 @@ void CanvasWidget::dibujarConductor2D(QPainter& painter) const {
         const auto [uCentro, vCentro] = proyectarAlPlano(seg.centro);
         const auto [du, dv]         = proyectarAlPlano(seg.dl);
 
-        // Segmento aproximado alrededor de su punto medio: centro - dl/2 a centro + dl/2
         const QPointF pInicio = mundoAPantalla(uCentro - 0.5 * du, vCentro - 0.5 * dv);
         const QPointF pFin    = mundoAPantalla(uCentro + 0.5 * du, vCentro + 0.5 * dv);
 
         painter.drawLine(pInicio, pFin);
     }
+}
+
+void CanvasWidget::dibujarCampo2D(QPainter& painter) const {
+    if (muestras_.empty()) return;
+
+    std::vector<double> magnitudes;
+    magnitudes.reserve(muestras_.size());
+    for (const auto& m : muestras_) {
+        if (m.campo.has_value() && m.campo->finito()) {
+            const double mag = m.campo->norma();
+            if (mag > 0.0) {
+                magnitudes.push_back(mag);
+            }
+        }
+    }
+    if (magnitudes.empty()) return;
+
+    std::sort(magnitudes.begin(), magnitudes.end());
+    const double minMag = magnitudes[static_cast<size_t>(0.02 * static_cast<double>(magnitudes.size() - 1))];
+    double maxMag = magnitudes[static_cast<size_t>(0.98 * static_cast<double>(magnitudes.size() - 1))];
+    if (maxMag <= minMag) {
+        maxMag = minMag * 10.0;
+    }
+
+    PlanoFlecha planoFlecha = PlanoFlecha::XY;
+    if (plano_ == PlanoObservacion::XZ) {
+        planoFlecha = PlanoFlecha::XZ;
+    } else if (plano_ == PlanoObservacion::YZ) {
+        planoFlecha = PlanoFlecha::YZ;
+    }
+
+    // Estimación automática del espaciado de grilla para evitar solapamientos
+    const int nAprox = std::max(2, static_cast<int>(std::round(std::sqrt(static_cast<double>(muestras_.size())))));
+    const double pasoMetros = (maxU_ - minU_) / static_cast<double>(nAprox - 1);
+    const double celdaPx = std::max(12.0, pasoMetros * escala_);
+
+    ArrowRenderer rendererLocal = arrowRenderer_;
+    EstiloFlecha estilo = rendererLocal.estilo();
+    estilo.longitudMinPx = 0.40 * celdaPx;
+    estilo.longitudMaxPx = 0.85 * celdaPx;
+    estilo.altoCabezaPx  = std::min(8.0, 0.35 * celdaPx);
+    estilo.anchoCabezaPx = 0.8 * estilo.altoCabezaPx;
+    estilo.grosorTrazoPx = 1.6;
+    rendererLocal.setEstilo(estilo);
+
+    for (const auto& m : muestras_) {
+        if (!m.campo.has_value() || !m.campo->finito()) continue;
+        const auto [u, v] = proyectarAlPlano(m.posicion);
+        const QPointF pPx = mundoAPantalla(u, v);
+        rendererLocal.dibujarFlecha(painter, pPx, planoFlecha, *m.campo, minMag, maxMag);
+    }
+
+    const QRectF cajaLeyenda(width() - 236.0, 3.0, 230.0, 44.0);
+    rendererLocal.dibujarLeyenda(painter, cajaLeyenda, minMag, maxMag);
 }
