@@ -1,48 +1,32 @@
-#ifndef VENTANAPRINCIPAL_HPP
-#define VENTANAPRINCIPAL_HPP
+#ifndef VENTANA_PRINCIPAL_HPP
+#define VENTANA_PRINCIPAL_HPP
 
 #include <QMainWindow>
-#include <vector>
+#include "logica/EscenaCampo.hpp"
 
-#include "logica/CalculadorCampo.hpp"
-#include "logica/ParametrosSimulacion.hpp"
-
-class CanvasIntegrado;
-class CanvasProvisional;
-class QTabWidget;
 class ControlPanel;
 class PointInspectorWidget;
+class CanvasProvisional;
 
-// Ventana principal: panel de control e inspector a la izquierda; a la derecha, el canvas de Tomas
-// (con flechas) y una vista alternativa propia.
 class VentanaPrincipal : public QMainWindow {
     Q_OBJECT
 
-   public:
+public:
     explicit VentanaPrincipal(QWidget *parent = nullptr);
 
-    // Datos de la ultima simulacion, para el canvas (M3) y la exportacion CSV (M2).
-    const std::vector<PuntoCampo> &malla() const;
-    ParametrosSimulacion ultimosParametros() const;
+private slots:
+    void onCalcularSolicitado();
+    void onPuntoConsultado(double x, double y, double z);
+    void onPuntoSeleccionadoEnMapa(double x, double y, double z);
 
-   signals:
-    // Se emite cuando la malla nueva esta lista.
-    void resultadosListos();
+private:
+    void configurarInterfaz();
+    void conectarSenales();
 
-   private slots:
-    void ejecutarSimulacion(ParametrosSimulacion parametros);
-    void exportarPNG();
-
-   private:
-    ControlPanel *panel;
-    PointInspectorWidget *inspector;
-    QTabWidget *pestanas;
-    CanvasIntegrado *canvasTomas;         // canvas de Tomas + flechas (ArrowRenderer)
-    CanvasProvisional *canvasProvisional; // vista alternativa propia
-
-    CalculadorCampo calculador;
-    ParametrosSimulacion parametros;
-    std::vector<PuntoCampo> mallaActual;
+    EscenaCampo escena_;
+    ControlPanel *panelControl_;
+    PointInspectorWidget *inspector_;
+    CanvasProvisional *canvas_;
 };
 
-#endif
+#endif // VENTANA_PRINCIPAL_HPP
