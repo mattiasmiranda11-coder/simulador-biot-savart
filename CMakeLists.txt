@@ -6,7 +6,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-# Advertencias estrictas para el nucleo; la interfaz va sin -Werror (los headers de Qt generan avisos)
 if(MSVC)
     set(FLAGS_ESTRICTOS /W4 /WX)
     set(FLAGS_GUI /W4)
@@ -15,14 +14,14 @@ else()
     set(FLAGS_GUI -Wall -Wextra)
 endif()
 
-# Nucleo sin Qt: geometria, fisica y logica de la interfaz
+# Nucleo sin Qt: geometria, fisica y logica
 file(GLOB_RECURSE CORE_SOURCES CONFIGURE_DEPENDS
      src/geometria/*.cpp src/fisica/*.cpp src/logica/*.cpp)
 add_library(nucleo STATIC ${CORE_SOURCES})
 target_include_directories(nucleo PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(nucleo PRIVATE ${FLAGS_ESTRICTOS})
 
-# Pruebas
+# Pruebas automatizadas
 enable_testing()
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_espira.cpp)
@@ -46,7 +45,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_logica_interfaz.cpp)
     add_test(NAME test_interfaz COMMAND test_interfaz)
 endif()
 
-# Interfaz Qt Widgets (Qt 5 o Qt 6). Sin Qt se compilan solo el nucleo y las pruebas.
+# Interfaz Qt Widgets
 find_package(QT NAMES Qt6 Qt5 COMPONENTS Widgets)
 
 if(QT_FOUND)
