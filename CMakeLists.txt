@@ -4,6 +4,7 @@ project(SimuladorBiotSavart VERSION 1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+include(CTest)
 
 if(MSVC)
     add_compile_options(/W4 /WX)
@@ -11,36 +12,48 @@ else()
     add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 endif()
 
-# Detectar Qt6 o Qt5 Widgets sin abortar si no esta instalado en entornos solo-nucleo
-find_package(Qt6 COMPONENTS Widgets QUIET)
-if(NOT Qt6_FOUND)
-    find_package(Qt5 COMPONENTS Widgets QUIET)
+option(ENABLE_GUI "Build the Qt desktop application when Qt Widgets is available" ON)
+
+add_library(biot_savart_core
+    src/fisica/BiotSavartSolver.cpp
+    src/geometria/Bobina.cpp
+    src/geometria/CableRecto.cpp
+    src/geometria/EspiraCircular.cpp
+)
+target_include_directories(biot_savart_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+
+if(BUILD_TESTING)
+    add_executable(test_core tests/test_core.cpp)
+    target_link_libraries(test_core PRIVATE biot_savart_core)
+    add_test(NAME core_tests COMMAND test_core)
 endif()
 
-# Separar fuentes del nucleo (fisica/geometria/main) de las fuentes de GUI
-file(GLOB_RECURSE CORE_SOURCES
-    "src/fisica/*.cpp"
-    "src/geometria/*.cpp"
-)
-file(GLOB_RECURSE GUI_SOURCES
-    "src/gui/*.cpp"
-)
-
-# Target base de consola / nucleo (no requiere Qt)
-add_executable(${PROJECT_NAME} "src/main.cpp" ${CORE_SOURCES})
-target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_SOURCE_DIR}/include")
-
-# Target grafico con Qt Widgets y AUTOMOC cuando Qt este disponible
-if(Qt6_FOUND OR Qt5_FOUND)
-    add_executable(${PROJECT_NAME}_gui "src/main.cpp" ${CORE_SOURCES} ${GUI_SOURCES})
-    set_target_properties(${PROJECT_NAME}_gui PROPERTIES AUTOMOC ON)
-    target_include_directories(${PROJECT_NAME}_gui PRIVATE
-        "${CMAKE_SOURCE_DIR}/include"
-        "${CMAKE_SOURCE_DIR}/src/gui"
-    )
+if(ENABLE_GUI)
+    find_package(Qt6 COMPONENTS Widgets QUIET)
     if(Qt6_FOUND)
-        target_link_libraries(${PROJECT_NAME}_gui PRIVATE Qt6::Widgets)
+        set(QT_WIDGETS_TARGET Qt6::Widgets)
     else()
-        target_link_libraries(${PROJECT_NAME}_gui PRIVATE Qt5::Widgets)
+        find_package(Qt5 COMPONENTS Widgets QUIET)
+        if(Qt5_FOUND)
+            set(QT_WIDGETS_TARGET Qt5::Widgets)
+        endif()
+    endif()
+
+    if(QT_WIDGETS_TARGET)
+        add_executable(SimuladorBiotSavart
+            src/main.cpp
+            src/gui/ArrowRenderer.cpp
+            src/gui/CanvasWidget.cpp
+            src/gui/View3DProjection.cpp
+            src/gui/View3DWidget.cpp
+        )
+        set_target_properties(SimuladorBiotSavart PROPERTIES AUTOMOC ON)
+        target_include_directories(SimuladorBiotSavart PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/gui"
+        )
+        target_link_libraries(SimuladorBiotSavart PRIVATE biot_savart_core ${QT_WIDGETS_TARGET})
+    else()
+        message(STATUS "Qt Widgets not found; building the core and tests only")
     endif()
 endif()
