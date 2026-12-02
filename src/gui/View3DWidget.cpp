@@ -9,9 +9,9 @@
 #include <algorithm>
 #include <cmath>
 
-View3DWidget::View3DWidget(QWidget *parent)
-    : QWidget(parent), parametros_(parametrosEjemplo(CABLE_RECTO)) {
-    setMinimumSize(520, 420);
+View3DWidget::View3DWidget(QWidget* parent)
+    : QWidget(parent) {
+    setMinimumSize(480, 360);
     proyeccion_.setCentroPantalla(QPointF(width() * 0.5, height() * 0.5));
 
     btnReset_ = new QPushButton(QString::fromUtf8("Vista isométrica"), this);
@@ -20,18 +20,24 @@ View3DWidget::View3DWidget(QWidget *parent)
     connect(btnReset_, &QPushButton::clicked, this, &View3DWidget::restablecerVista);
 }
 
-void View3DWidget::setDatos(const ParametrosSimulacion &parametros,
-                             const std::vector<PuntoCampo> &malla,
-                             const std::vector<Segmento> &segmentos) {
-    parametros_ = parametros;
-    malla_ = malla;
+void View3DWidget::setDatosSimulacion(const std::vector<Segmento>& segmentos,
+                                      double corriente,
+                                      double limiteEscena,
+                                      const std::vector<MuestraCampo2D>& muestras) {
     segmentos_ = segmentos;
+    corriente_ = corriente;
+    limiteEscena_ = (limiteEscena > 1e-6) ? limiteEscena : 1.0;
+    muestras_ = muestras;
+
+    const double ladoPx = std::max(120.0, static_cast<double>(std::min(width(), height())) - 96.0);
+    proyeccion_.setEscalaBase(ladoPx / (2.2 * limiteEscena_));
     update();
 }
 
 void View3DWidget::limpiarEscena() {
-    malla_.clear();
     segmentos_.clear();
+    muestras_.clear();
+    corriente_ = 0.0;
     update();
 }
 
@@ -50,12 +56,14 @@ void View3DWidget::alejar() {
     update();
 }
 
-void View3DWidget::resizeEvent(QResizeEvent *event) {
+void View3DWidget::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
     proyeccion_.setCentroPantalla(QPointF(width() * 0.5, height() * 0.5));
+    const double ladoPx = std::max(120.0, static_cast<double>(std::min(width(), height())) - 96.0);
+    proyeccion_.setEscalaBase(ladoPx / (2.2 * limiteEscena_));
 }
 
-void View3DWidget::mousePressEvent(QMouseEvent *event) {
+void View3DWidget::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton || event->button() == Qt::RightButton) {
         arrastrando_ = true;
         ultimoMousePx_ = event->pos();
@@ -66,7 +74,7 @@ void View3DWidget::mousePressEvent(QMouseEvent *event) {
     QWidget::mousePressEvent(event);
 }
 
-void View3DWidget::mouseMoveEvent(QMouseEvent *event) {
+void View3DWidget::mouseMoveEvent(QMouseEvent* event) {
     if (arrastrando_) {
         const QPoint delta = event->pos() - ultimoMousePx_;
         ultimoMousePx_ = event->pos();
@@ -79,7 +87,7 @@ void View3DWidget::mouseMoveEvent(QMouseEvent *event) {
     QWidget::mouseMoveEvent(event);
 }
 
-void View3DWidget::mouseReleaseEvent(QMouseEvent *event) {
+void View3DWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (arrastrando_ && (event->button() == Qt::LeftButton || event->button() == Qt::RightButton)) {
         arrastrando_ = false;
         unsetCursor();
@@ -89,7 +97,7 @@ void View3DWidget::mouseReleaseEvent(QMouseEvent *event) {
     QWidget::mouseReleaseEvent(event);
 }
 
-void View3DWidget::wheelEvent(QWheelEvent *event) {
+void View3DWidget::wheelEvent(QWheelEvent* event) {
     const int deltaY = event->angleDelta().y();
     if (deltaY != 0) {
         const double factor = (deltaY > 0) ? 1.12 : (1.0 / 1.12);
@@ -101,10 +109,10 @@ void View3DWidget::wheelEvent(QWheelEvent *event) {
     QWidget::wheelEvent(event);
 }
 
-void View3DWidget::dibujarFlechaPantalla(QPainter &painter,
-                                        const QPointF &inicioPx,
-                                        const QPointF &finPx,
-                                        const QColor &color) const {
+void View3DWidget::dibujarFlechaPantalla(QPainter& painter,
+                                         const QPointF& inicioPx,
+                                         const QPointF& finPx,
+                                         const QColor& color) const {
     const double dx = finPx.x() - inicioPx.x();
     const double dy = finPx.y() - inicioPx.y();
     const double largo = std::hypot(dx, dy);
@@ -115,9 +123,9 @@ void View3DWidget::dibujarFlechaPantalla(QPainter &painter,
     const double angAla = 0.45;
 
     const QPointF ala1(finPx.x() - tamCabeza * std::cos(angulo - angAla),
-                      finPx.y() - tamCabeza * std::sin(angulo - angAla));
+                       finPx.y() - tamCabeza * std::sin(angulo - angAla));
     const QPointF ala2(finPx.x() - tamCabeza * std::cos(angulo + angAla),
-                      finPx.y() - tamCabeza * std::sin(angulo + angAla));
+                       finPx.y() - tamCabeza * std::sin(angulo + angAla));
 
     painter.save();
     painter.setPen(QPen(color, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
@@ -130,15 +138,15 @@ void View3DWidget::dibujarFlechaPantalla(QPainter &painter,
     painter.restore();
 }
 
-void View3DWidget::paintEvent(QPaintEvent *event) {
+void View3DWidget::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.fillRect(rect(), QColor(20, 24, 32));
 
-    const double ejeLen = std::max(0.25, parametros_.limite * 0.5);
-    auto dibujarEje = [&](const Vector3D &dir, const QColor &col, const QString &etiq) {
+    const double ejeLen = std::max(0.25, limiteEscena_ * 0.6);
+    auto dibujarEje = [&](const Vector3D& dir, const QColor& col, const QString& etiq) {
         QPointF p0, p1;
         double prof = 0.0;
         proyeccion_.proyectarVectorDesde({0.0, 0.0, 0.0}, dir, ejeLen, p0, p1, prof);
@@ -154,7 +162,7 @@ void View3DWidget::paintEvent(QPaintEvent *event) {
 
     std::vector<SegmentoProyectado3D> segsProj;
     segsProj.reserve(segmentos_.size());
-    for (const auto &s : segmentos_) {
+    for (const auto& s : segmentos_) {
         const Vector3D pIni3D = s.centro - s.dl * 0.5;
         const Vector3D pFin3D = s.centro + s.dl * 0.5;
         const auto a = proyeccion_.proyectarPunto(pIni3D);
@@ -163,31 +171,32 @@ void View3DWidget::paintEvent(QPaintEvent *event) {
     }
 
     std::vector<double> magnitudes;
-    for (const auto &pt : malla_) {
-        if (!pt.valido || !pt.campo.finito()) continue;
-        const double m = pt.campo.norma();
-        if (m > 0.0) magnitudes.push_back(m);
+    magnitudes.reserve(muestras_.size());
+    for (const auto& m : muestras_) {
+        if (!m.campo.has_value() || !m.campo->finito()) continue;
+        const double mag = m.campo->norma();
+        if (mag > 0.0) magnitudes.push_back(mag);
     }
 
     double minMag = 0.0;
     double maxMag = 0.0;
     if (!magnitudes.empty()) {
         std::sort(magnitudes.begin(), magnitudes.end());
-        minMag = magnitudes[static_cast<size_t>(0.02 * (magnitudes.size() - 1))];
-        maxMag = magnitudes[static_cast<size_t>(0.98 * (magnitudes.size() - 1))];
+        minMag = magnitudes[static_cast<size_t>(0.02 * static_cast<double>(magnitudes.size() - 1))];
+        maxMag = magnitudes[static_cast<size_t>(0.98 * static_cast<double>(magnitudes.size() - 1))];
         if (maxMag <= minMag) maxMag = minMag * 10.0;
     }
 
     std::vector<FlechaProyectada3D> flechasProj;
-    flechasProj.reserve(malla_.size());
+    flechasProj.reserve(muestras_.size());
 
-    for (const auto &pt : malla_) {
-        if (!pt.valido || !pt.campo.finito()) continue;
-        const double mag = pt.campo.norma();
+    for (const auto& m : muestras_) {
+        if (!m.campo.has_value() || !m.campo->finito()) continue;
+        const double mag = m.campo->norma();
         if (mag <= 1e-30) continue;
 
-        const Vector3D dirUnit = pt.campo * (1.0 / mag);
-        const PuntoProyectado3D origenProj = proyeccion_.proyectarPunto(pt.posicion);
+        const Vector3D dirUnit = (*m.campo) * (1.0 / mag);
+        const PuntoProyectado3D origenProj = proyeccion_.proyectarPunto(m.posicion);
 
         double frac = 0.5;
         if (maxMag > minMag) {
@@ -196,7 +205,7 @@ void View3DWidget::paintEvent(QPaintEvent *event) {
         const double largoPx = 10.0 + frac * 18.0;
 
         const PuntoProyectado3D finUnitProj =
-            proyeccion_.proyectarPunto(pt.posicion + dirUnit * 0.1);
+            proyeccion_.proyectarPunto(m.posicion + dirUnit * 0.1);
         double vx = finUnitProj.pantallaPx.x() - origenProj.pantallaPx.x();
         double vy = finUnitProj.pantallaPx.y() - origenProj.pantallaPx.y();
         const double vNorm = std::hypot(vx, vy);
@@ -206,21 +215,21 @@ void View3DWidget::paintEvent(QPaintEvent *event) {
         }
 
         const QPointF inicioPx(origenProj.pantallaPx.x() - 0.5 * vx,
-                              origenProj.pantallaPx.y() - 0.5 * vy);
+                               origenProj.pantallaPx.y() - 0.5 * vy);
         const QPointF finPx(origenProj.pantallaPx.x() + 0.5 * vx,
-                           origenProj.pantallaPx.y() + 0.5 * vy);
+                            origenProj.pantallaPx.y() + 0.5 * vy);
 
         flechasProj.push_back({inicioPx, finPx, mag, origenProj.profundidad});
     }
 
     QColor colorConductor =
-        (parametros_.corriente < 0.0) ? QColor(80, 180, 255) : QColor(245, 166, 35);
+        (corriente_ < 0.0) ? QColor(80, 180, 255) : QColor(245, 166, 35);
     painter.setPen(QPen(colorConductor, 3.0, Qt::SolidLine, Qt::RoundCap));
-    for (const auto &sp : segsProj) {
+    for (const auto& sp : segsProj) {
         painter.drawLine(sp.inicioPx, sp.finPx);
     }
 
-    for (const auto &fp : flechasProj) {
+    for (const auto& fp : flechasProj) {
         const QColor col = ArrowRenderer::colorPorMagnitud(fp.magnitud, minMag, maxMag);
         dibujarFlechaPantalla(painter, fp.inicioPx, fp.finPx, col);
     }
