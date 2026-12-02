@@ -1,0 +1,27 @@
+name: CI Build & Tests
+on:
+  push:
+    branches: [main, widgets]
+  pull_request:
+    branches: [main]
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ qt6-base-dev
+
+      - name: Build nucleo y pruebas sin Qt
+        run: |
+          cmake -B build-core -DCMAKE_DISABLE_FIND_PACKAGE_QT=ON
+          cmake --build build-core
+          ctest --test-dir build-core --output-on-failure
+      - name: Build completo con Qt
+        run: |
+          cmake -B build-qt
+          cmake --build build-qt
+          ctest --test-dir build-qt --output-on-failure

@@ -1,7 +1,7 @@
 #ifndef SEGMENTO_HPP
 #define SEGMENTO_HPP
 
-#include "../fisica/Vector3D.hpp"
+#include "geometria/fisica/Vector3D.hpp"
 
 struct Segmento {
     Vector3D centro;  // Coordenada (x, y, z) del punto medio del segmento
