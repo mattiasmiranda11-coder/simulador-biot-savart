@@ -25,7 +25,6 @@ list(REMOVE_ITEM CORE_SOURCES "${CMAKE_SOURCE_DIR}/src/main.cpp")
 file(GLOB_RECURSE GUI_SOURCES CONFIGURE_DEPENDS
     "src/gui/*.cpp"
 )
-list(REMOVE_ITEM GUI_SOURCES "${CMAKE_SOURCE_DIR}/src/gui/main.cpp")
 
 add_executable(${PROJECT_NAME}
     "${CMAKE_SOURCE_DIR}/src/main.cpp"
@@ -37,7 +36,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 
 if(Qt6_FOUND OR Qt5_FOUND)
     add_executable(${PROJECT_NAME}_gui
-        "${CMAKE_SOURCE_DIR}/src/gui/main.cpp"
+        "${CMAKE_SOURCE_DIR}/src/main.cpp"
         ${CORE_SOURCES}
         ${GUI_SOURCES}
     )
