@@ -1,4 +1,4 @@
-#include "fisica/BiotSavartSolver.hpp"
+#include "geometria/fisica/BiotSavartSolver.hpp"
 #include <algorithm>
 #include <stdexcept>
 

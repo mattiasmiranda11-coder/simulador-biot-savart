@@ -13,11 +13,9 @@ else()
     add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 endif()
 
-# Definir dónde buscar los headers (.hpp / .h)
-include_directories(${CMAKE_SOURCE_DIR}/include)
-
 # Recopilar todos los archivos fuente (.cpp)
 file(GLOB_RECURSE SOURCES "src/*.cpp")
 
 # Generar el ejecutable
 add_executable(${PROJECT_NAME} ${SOURCES})
+target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_SOURCE_DIR}/include")
